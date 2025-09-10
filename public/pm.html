@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Створити кімнату</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 24px; max-width: 760px; }
+    input, button { padding: 10px; border: 1px solid #ccc; border-radius: 8px; }
+    .row { display:flex; gap:8px; align-items:center; }
+    .card { border: 1px solid #eee; border-radius: 10px; padding: 12px; margin-top: 12px; }
+    code { background:#f5f5f5; padding:3px 6px; border-radius:6px; }
+  </style>
+</head>
+<body>
+  <h1>Створити кімнату</h1>
+  <div class="card">
+    <button id="create">Створити</button>
+  </div>
+  <div class="card" id="links" style="display:none;">
+    <div>Room ID: <code id="rid"></code></div>
+    <div>Посилання для учасників: <a id="purl" href="#" target="_blank"></a></div>
+    <div>Посилання для PM: <a id="pmurl" href="#" target="_blank"></a></div>
+  </div>
+  <script>
+    document.getElementById('create').onclick = async () => {
+      const res = await fetch('/api/create-room', { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('rid').textContent = data.roomId;
+      const p = document.getElementById('purl'); p.textContent = data.participantUrl; p.href = data.participantUrl;
+      const pm = document.getElementById('pmurl'); pm.textContent = data.pmUrl; pm.href = data.pmUrl;
+      document.getElementById('links').style.display = 'block';
+    };
+  </script>
+</body>
+</html>

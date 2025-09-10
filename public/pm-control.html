@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Plain Poker — PM</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card-bg: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e5e7eb;
+      --primary: #2563eb; /* blue-600 */
+      --primary-600: #1d4ed8;
+      --primary-contrast: #ffffff;
+      --accent: #22d3ee; /* cyan-400 */
+      --danger: #ef4444; /* red-500 */
+      --danger-600: #dc2626;
+      --shadow: 0 4px 14px rgba(2, 6, 23, 0.06);
+    }
+
+    body { font-family: system-ui, Arial, sans-serif; margin: 24px; max-width: 860px; color: var(--text); background: var(--bg); }
+    h1 { margin: 0 0 12px; color: var(--text); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 14px; box-shadow: var(--shadow); }
+    #presence { color: var(--muted); font-size: 14px; }
+
+    input { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--text); }
+    input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+
+    button { padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; background: #fff; color: var(--text); transition: all .15s ease; }
+    button:hover { border-color: var(--primary); box-shadow: 0 2px 10px rgba(37, 99, 235, 0.12); }
+    button:disabled { opacity: .6; cursor: not-allowed; box-shadow: none; }
+    button.primary { background: var(--primary); color: var(--primary-contrast); border-color: var(--primary); font-weight: 600; }
+    button.primary:hover { background: var(--primary-600); border-color: var(--primary-600); }
+    #stop { border-color: var(--danger); color: var(--danger); background: #fff; }
+    #stop:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+    #options { margin-top: 4px; }
+    #options button { background: #fff; }
+    #options button.active { background: rgba(37, 99, 235, 0.1); border-color: var(--primary); color: var(--text); }
+
+    #timer { font-size: 28px; font-weight: 700; margin: 12px 0; color: var(--text); }
+    #results { margin-top: 16px; }
+
+    /* Simple bars styling */
+    .bars { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .bar { display: grid; grid-template-columns: 64px 1fr 72px; align-items: center; gap: 10px; }
+    .bar .label { font-weight: 600; color: var(--text); }
+    .bar .track { background: #eef2ff; border: 1px solid var(--border); border-radius: 10px; height: 16px; position: relative; overflow: hidden; }
+    .bar .fill { background: linear-gradient(90deg, var(--primary), var(--accent)); height: 100%; border-radius: 10px; width: 0; transition: width .2s ease; }
+    .bar .value { text-align: right; color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Онлайн-голосування (PM)</h1>
+
+  <div class="card">
+    <div class="row">
+      <input id="name" placeholder="Ваше ім'я" />
+      <button id="join">Увійти</button>
+      <div id="you" style="margin-left:auto;"></div>
+    </div>
+    <div id="presence" style="margin-top:8px;"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;">
+      <strong>Раунд голосування</strong>
+      <div class="row">
+        <input id="duration" inputmode="numeric" pattern="\\d*" maxlength="4" placeholder="60" value="60" title="Тривалість у секундах" style="width:100px;" />
+        <button id="start" class="primary">Старт</button>
+        <button id="stop" disabled>Стоп</button>
+      </div>
+    </div>
+    <div id="timer">Очікування старту…</div>
+
+    <div id="options" class="row"></div>
+    <div id="live" style="margin-top:8px; font-size:14px; color:#555;"></div>
+  </div>
+
+  <div id="results" class="card" style="display:none;">
+    <strong>Результати</strong>
+    <div id="resultsBody"></div>
+    <div id="resultsChart" class="bars"></div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let myName = null;
+    let running = false;
+    let endsAt = null;
+    let options = [];
+    let myVote = null;
+    let isPM = false;
+    let roomId = null;
+
+    const nameEl = document.getElementById("name");
+    const joinBtn = document.getElementById("join");
+    const youEl = document.getElementById("you");
+    const startBtn = document.getElementById("start");
+    const durationEl = document.getElementById("duration");
+    const stopBtn = document.getElementById("stop");
+    const timerEl = document.getElementById("timer");
+    const optionsEl = document.getElementById("options");
+    const liveEl = document.getElementById("live");
+    const presenceEl = document.getElementById("presence");
+    const resultsWrap = document.getElementById("results");
+    const resultsBody = document.getElementById("resultsBody");
+    const resultsChart = document.getElementById("resultsChart");
+    const params = new URLSearchParams(location.search);
+    roomId = (params.get('room') || 'lobby').slice(0,64);
+    const pmKey = params.get('key');
+    const wantPM = params.get('pm') === '1';
+
+    joinBtn.onclick = () => socket.emit("join", { name: nameEl.value, room: roomId, pmKey: wantPM ? pmKey : undefined });
+
+    // only digits allowed
+    durationEl.addEventListener("input", () => {
+      const digits = durationEl.value.replace(/\D+/g, "");
+      durationEl.value = digits;
+    });
+
+    startBtn.onclick = () => {
+      const raw = (durationEl.value || "").trim();
+      const secs = Math.max(5, Math.min(3600, parseInt(raw || "60", 10)));
+      socket.emit("start", { duration: secs });
+    };
+    stopBtn.onclick = () => socket.emit("stop");
+
+    function updateControls() {
+      startBtn.disabled = running || !isPM;
+      stopBtn.disabled = !running || !isPM;
+      durationEl.disabled = running || !isPM;
+    }
+
+    function renderOptions() {
+      optionsEl.innerHTML = "";
+      options.forEach(opt => {
+        const b = document.createElement("button");
+        b.textContent = opt;
+        if (!running || !myName) b.disabled = true;
+        if (myVote === opt) b.classList.add("active");
+        b.onclick = () => {
+          myVote = opt;
+          socket.emit("vote", opt);
+          renderOptions();
+        };
+        optionsEl.appendChild(b);
+      });
+    }
+
+    function setTimer(ms) {
+      const s = Math.ceil(ms / 1000);
+      timerEl.textContent = running ? `Залишилось: ${s} с` : "Очікування старту…";
+    }
+
+    function renderResults(results) {
+      const total = Object.values(results).reduce((a,b)=>a+b, 0);
+      // Textual summary
+      resultsBody.innerHTML = total ? `Усього голосів: <strong>${total}</strong>` : "Немає голосів";
+
+      // Bars chart
+      resultsChart.innerHTML = "";
+      const order = options && options.length ? options : Object.keys(results);
+      const max = Math.max(1, ...order.map(o => results[o] || 0));
+      order.forEach(opt => {
+        const count = results[opt] || 0;
+        const pct = total ? Math.round((count / total) * 100) : 0;
+        const row = document.createElement("div");
+        row.className = "bar";
+
+        const label = document.createElement("div");
+        label.className = "label";
+        label.textContent = opt;
+
+        const track = document.createElement("div");
+        track.className = "track";
+
+        const fill = document.createElement("div");
+        fill.className = "fill";
+        fill.style.width = `${Math.round((count / max) * 100)}%`;
+        track.appendChild(fill);
+
+        const value = document.createElement("div");
+        value.className = "value";
+        value.textContent = `${count} (${pct}%)`;
+
+        row.appendChild(label);
+        row.appendChild(track);
+        row.appendChild(value);
+        resultsChart.appendChild(row);
+      });
+
+      resultsWrap.style.display = "block";
+    }
+
+    socket.on("init", ({ options: opts, state }) => {
+      options = opts;
+      running = state.isRunning;
+      endsAt = state.endsAt;
+      renderOptions();
+      updateControls();
+      if (running && endsAt) setTimer(endsAt - Date.now());
+    });
+
+    socket.on("joined", (n) => {
+      myName = n;
+      youEl.textContent = `Ви: ${myName}${isPM ? ' (PM)' : ''}`;
+      joinBtn.disabled = true;
+      nameEl.disabled = true;
+      renderOptions();
+      updateControls();
+    });
+
+    socket.on("room", ({ id, isPM: pm }) => {
+      roomId = id;
+      isPM = !!pm;
+      if (myName) youEl.textContent = `Ви: ${myName}${isPM ? ' (PM)' : ''}`;
+      updateControls();
+    });
+
+    socket.on("presence", (names) => {
+      presenceEl.textContent = names.length ? `Онлайн: ${names.join(", ")}` : "Нікого немає онлайн";
+    });
+
+    socket.on("started", ({ endsAt: e }) => {
+      running = true; endsAt = e; myVote = null;
+      resultsWrap.style.display = "none";
+      renderOptions();
+      updateControls();
+    });
+
+    socket.on("tick", (ms) => setTimer(ms));
+
+    socket.on("finished", ({ results }) => {
+      running = false; endsAt = null;
+      setTimer(0);
+      renderOptions();
+      renderResults(results);
+      updateControls();
+    });
+
+    socket.on("update", ({ votes }) => {
+      // Легкий live-індикатор кількості голосів (без розкриття імен)
+      const c = Object.keys(votes).length;
+      liveEl.textContent = running ? `Віддано голосів: ${c}` : "";
+    });
+  </script>
+</body>
+</html>
