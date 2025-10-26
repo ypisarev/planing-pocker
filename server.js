@@ -26,7 +26,8 @@ function getRoom(roomId = "lobby") {
       users: {},            // socket.id -> name
       pmSocketId: null,     // who can control timer
       pmKey: crypto.randomBytes(16).toString("hex"),
-      ticker: null
+      ticker: null,
+      showNames: true       // default show names in results
     });
   }
   return rooms.get(roomId);
@@ -88,13 +89,19 @@ io.on("connection", (socket) => {
   socket.on("start", (payload) => {
     const roomId = joinedRoomId || "lobby";
     const room = getRoom(roomId);
-    if (room.pmSocketId !== socket.id) return; // only PM
+    // allow start if PM (has control) or there is at least one user in the room
+    const userCount = Object.keys(room.users).length;
+    if (!(room.pmSocketId === socket.id || userCount >= 1)) return;
     if (room.isRunning) return;
     const secs = Math.max(5, Math.min(3600, parseInt((payload?.duration ?? 60), 10) || 60));
+    // Store showNames setting from PM client
+    if (payload && typeof payload.showNames === 'boolean') {
+      room.showNames = payload.showNames;
+    }
     room.isRunning = true;
     room.endsAt = Date.now() + secs * 1000;
     room.votes = {};
-    io.to(roomId).emit("started", { endsAt: room.endsAt });
+    io.to(roomId).emit("started", { endsAt: room.endsAt, showNames: room.showNames });
 
     // Clear any existing ticker for safety
     if (room.ticker) clearInterval(room.ticker);
@@ -106,7 +113,8 @@ io.on("connection", (socket) => {
         room.ticker = null;
         room.isRunning = false;
         room.endsAt = null;
-        io.to(roomId).emit("finished", { results: tally(room) });
+        const votesToSend = room.showNames ? room.votes : {};
+        io.to(roomId).emit("finished", { results: tally(room), votes: votesToSend });
       }
     }, 200);
   });
@@ -114,7 +122,7 @@ io.on("connection", (socket) => {
   socket.on("stop", () => {
     const roomId = joinedRoomId || "lobby";
     const room = getRoom(roomId);
-    if (room.pmSocketId !== socket.id) return; // only PM
+    // allow stop by any user while running
     if (!room.isRunning) return;
     if (room.ticker) {
       clearInterval(room.ticker);
@@ -122,7 +130,8 @@ io.on("connection", (socket) => {
     }
     room.isRunning = false;
     room.endsAt = null;
-    io.to(roomId).emit("finished", { results: tally(room) });
+    const votesToSend = room.showNames ? room.votes : {};
+    io.to(roomId).emit("finished", { results: tally(room), votes: votesToSend });
   });
 
   socket.on("vote", (opt) => {
@@ -158,6 +167,11 @@ app.post("/api/create-room", (req, res) => {
   const participantUrl = `${base}/participant.html?room=${id}`;
   const pmUrl = `${base}/pm-control.html?room=${id}&pm=1&key=${room.pmKey}`;
   res.json({ roomId: id, participantUrl, pmUrl });
+});
+
+// 404 handler - must be after all other routes
+app.use((req, res) => {
+  res.status(404).sendFile(path.join(__dirname, "public", "404.html"));
 });
 
 const PORT = process.env.PORT || 3000;
