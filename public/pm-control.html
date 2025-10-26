@@ -11,16 +11,26 @@
       --text: #0f172a;
       --muted: #64748b;
       --border: #e5e7eb;
-      --primary: #2563eb; /* blue-600 */
-      --primary-600: #1d4ed8;
+      --primary: #1e5eff; /* JustMarkets blue */
+      --primary-hover: #0047e1;
       --primary-contrast: #ffffff;
-      --accent: #22d3ee; /* cyan-400 */
-      --danger: #ef4444; /* red-500 */
+      --accent: #22d3ee;
+      --danger: #ef4444;
       --danger-600: #dc2626;
       --shadow: 0 4px 14px rgba(2, 6, 23, 0.06);
     }
 
-    body { font-family: system-ui, Arial, sans-serif; margin: 24px; max-width: 860px; color: var(--text); background: var(--bg); }
+    body { 
+      font-family: system-ui, Arial, sans-serif; 
+      margin: 0; 
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text); 
+      background: radial-gradient(ellipse at center, #fefdfb 0%, #f5f3f0 50%, #e8e6e3 100%);
+    }
+    .container { width: 100%; max-width: 860px; padding: 24px; }
     h1 { margin: 0 0 12px; color: var(--text); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
@@ -30,73 +40,231 @@
     input { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--text); }
     input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
 
-    button { padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; background: #fff; color: var(--text); transition: all .15s ease; }
-    button:hover { border-color: var(--primary); box-shadow: 0 2px 10px rgba(37, 99, 235, 0.12); }
-    button:disabled { opacity: .6; cursor: not-allowed; box-shadow: none; }
-    button.primary { background: var(--primary); color: var(--primary-contrast); border-color: var(--primary); font-weight: 600; }
-    button.primary:hover { background: var(--primary-600); border-color: var(--primary-600); }
-    #stop { border-color: var(--danger); color: var(--danger); background: #fff; }
-    #stop:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+    button { padding: 10px 14px; border: none; border-radius: 10px; cursor: pointer; background: var(--primary); color: var(--primary-contrast); transition: all .15s ease; font-weight: 500; }
+    button:hover { background: var(--primary-hover); box-shadow: 0 4px 12px rgba(30, 94, 255, 0.3); }
+    button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+    button.primary { background: var(--primary); color: var(--primary-contrast); font-weight: 600; }
+    button.primary:hover { background: var(--primary-hover); }
+    #stop { background: var(--danger); color: #fff; }
+    #stop:hover { background: var(--danger-600); box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3); }
 
     #options { margin-top: 4px; }
-    #options button { background: #fff; }
-    #options button.active { background: rgba(37, 99, 235, 0.1); border-color: var(--primary); color: var(--text); }
+    #options button { background: var(--primary); }
+    #options button.active { background: var(--primary-hover); box-shadow: 0 2px 8px rgba(30, 94, 255, 0.4); }
 
     #timer { font-size: 28px; font-weight: 700; margin: 12px 0; color: var(--text); }
     #results { margin-top: 16px; }
 
-    /* Simple bars styling */
     .bars { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
     .bar { display: grid; grid-template-columns: 64px 1fr 72px; align-items: center; gap: 10px; }
     .bar .label { font-weight: 600; color: var(--text); }
     .bar .track { background: #eef2ff; border: 1px solid var(--border); border-radius: 10px; height: 16px; position: relative; overflow: hidden; }
     .bar .fill { background: linear-gradient(90deg, var(--primary), var(--accent)); height: 100%; border-radius: 10px; width: 0; transition: width .2s ease; }
     .bar .value { text-align: right; color: var(--muted); font-size: 13px; }
+    /* Names shown inline under each bar */
+    .names-inline { display: grid; grid-template-columns: 64px 1fr 72px; align-items: start; margin-top: 6px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { background: #eef2ff; color: var(--text); border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px; font-size: 13px; }
+    
+    /* iOS-style toggle switch */
+    .toggle-container { display: flex; align-items: center; gap: 10px; }
+    .toggle-switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .3s; border-radius: 28px; }
+    .toggle-slider:before { position: absolute; content: ""; height: 22px; width: 22px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; }
+    .toggle-switch input:checked + .toggle-slider { background-color: var(--primary); }
+    .toggle-switch input:checked + .toggle-slider:before { transform: translateX(22px); }
+    .toggle-label { font-size: 14px; color: var(--text); font-weight: 500; }
+    /* Language selector */
+    .lang-selector { 
+      position: absolute; 
+      top: 20px; 
+      right: 20px; 
+      z-index: 100;
+    }
+    .lang-selector select { 
+      padding: 8px 12px; 
+      border: 1px solid var(--border); 
+      border-radius: 8px; 
+      background: white; 
+      color: var(--text); 
+      font-weight: 500; 
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+    .lang-selector select:hover { 
+      border-color: var(--primary); 
+    }
+    .lang-selector select:focus { 
+      outline: 2px solid var(--primary); 
+      border-color: var(--primary); 
+    }
   </style>
 </head>
 <body>
-  <h1>Онлайн-голосування (PM)</h1>
+  <div class="lang-selector">
+    <select id="langSelect" onchange="switchLanguage(this.value)">
+      <option value="uk">UA</option>
+      <option value="en">ENG</option>
+    </select>
+  </div>
+  <div class="container">
+  <h1 data-i18n="title">Онлайн-голосування (PM)</h1>
 
   <div class="card">
-    <div class="row">
-      <input id="name" placeholder="Ваше ім'я" />
-      <button id="join">Увійти</button>
-      <div id="you" style="margin-left:auto;"></div>
+    <div class="row" style="justify-content: space-between;">
+      <div class="row">
+        <input id="name" data-i18n-placeholder="namePlaceholder" placeholder="Ваше ім'я" />
+        <button id="join" data-i18n="joinBtn">Увійти</button>
+        <div id="you" style="margin-left:auto;"></div>
+      </div>
+      <div class="toggle-container">
+        <span class="toggle-label" data-i18n="showNames">Показати імена</span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="toggleNames" checked />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
     </div>
     <div id="presence" style="margin-top:8px;"></div>
   </div>
 
   <div class="card">
     <div class="row" style="justify-content:space-between;">
-      <strong>Раунд голосування</strong>
+      <strong data-i18n="votingTime">Час на голосування</strong>
       <div class="row">
-        <input id="duration" inputmode="numeric" pattern="\\d*" maxlength="4" placeholder="60" value="60" title="Тривалість у секундах" style="width:100px;" />
-        <button id="start" class="primary">Старт</button>
-        <button id="stop" disabled>Стоп</button>
+        <input id="duration" inputmode="numeric" pattern="\\d*" maxlength="4" placeholder="60" value="60" data-i18n-title="durationTitle" title="Тривалість у секундах" style="width:100px;" />
+        <button id="start" class="primary" data-i18n="startBtn">Старт</button>
+        <button id="stop" disabled data-i18n="stopBtn">Стоп</button>
       </div>
     </div>
-    <div id="timer">Очікування старту…</div>
+    <div id="timer" data-i18n="waitingStart">Очікування старту…</div>
 
     <div id="options" class="row"></div>
     <div id="live" style="margin-top:8px; font-size:14px; color:#555;"></div>
   </div>
 
   <div id="results" class="card" style="display:none;">
-    <strong>Результати</strong>
+    <strong data-i18n="results">Результати</strong>
     <div id="resultsBody"></div>
     <div id="resultsChart" class="bars"></div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
+    const translations = {
+      uk: {
+        title: 'Онлайн-голосування (PM)',
+        namePlaceholder: 'Ваше ім\'я',
+        joinBtn: 'Увійти',
+        showNames: 'Показати імена',
+        votingTime: 'Час на голосування',
+        durationTitle: 'Тривалість у секундах',
+        startBtn: 'Старт',
+        stopBtn: 'Стоп',
+        results: 'Результати',
+        waitingStart: 'Очікування старту…',
+        timeLeft: 'Залишилось:',
+        you: 'Ви:',
+        online: 'Онлайн:',
+        noOne: 'Нікого немає онлайн',
+        totalVotes: 'Усього голосів:',
+        noVotes: 'Немає голосів',
+        votesGiven: 'Віддано голосів:'
+      },
+      en: {
+        title: 'Online Voting (PM)',
+        namePlaceholder: 'Your name',
+        joinBtn: 'Join',
+        showNames: 'Show names',
+        votingTime: 'Voting time',
+        durationTitle: 'Duration in seconds',
+        startBtn: 'Start',
+        stopBtn: 'Stop',
+        results: 'Results',
+        waitingStart: 'Waiting for start…',
+        timeLeft: 'Time left:',
+        you: 'You:',
+        online: 'Online:',
+        noOne: 'Nobody online',
+        totalVotes: 'Total votes:',
+        noVotes: 'No votes',
+        votesGiven: 'Votes given:'
+      }
+    };
+
+    let currentLang = localStorage.getItem('lang') || 'uk';
+    document.getElementById('langSelect').value = currentLang;
+
+    function switchLanguage(lang) {
+      currentLang = lang;
+      localStorage.setItem('lang', currentLang);
+      applyTranslations();
+      // Update dynamic content after language change
+      if (timerEl) {
+        if (!running && !endsAt) {
+          timerEl.textContent = translations[currentLang].waitingStart;
+        } else if (running && endsAt) {
+          setTimer(endsAt - Date.now());
+        }
+      }
+      if (lastResults && lastVotes !== undefined) {
+        renderResults(lastResults, lastVotes);
+      }
+      if (liveEl && running) {
+        const voteCount = Object.keys(lastVotes || {}).length;
+        liveEl.textContent = running ? `${translations[currentLang].votesGiven} ${voteCount}` : "";
+      }
+    }
+
+    function updateTimerText() {
+      if (!running && !endsAt) {
+        timerEl.textContent = translations[currentLang].waitingStart;
+      }
+    }
+
+    function updatePresenceText() {
+      if (presenceEl && presenceCount !== undefined) {
+        // Will be updated by socket presence event
+      }
+    }
+
+    function applyTranslations() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (translations[currentLang][key]) {
+          el.textContent = translations[currentLang][key];
+        }
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (translations[currentLang][key]) {
+          el.placeholder = translations[currentLang][key];
+        }
+      });
+      document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        const key = el.getAttribute('data-i18n-title');
+        if (translations[currentLang][key]) {
+          el.title = translations[currentLang][key];
+        }
+      });
+      // Update dynamic content
+      if (timerEl) updateTimerText();
+      if (presenceEl && presenceCount !== undefined) updatePresenceText();
+    }
+
     const socket = io();
     let myName = null;
     let running = false;
     let endsAt = null;
     let options = [];
     let myVote = null;
-    let isPM = false;
+  let isPM = false;
     let roomId = null;
+  let presenceCount = 0;
+  let showNames = true;
+  let lastResults = null;
+  let lastVotes = null;
 
     const nameEl = document.getElementById("name");
     const joinBtn = document.getElementById("join");
@@ -110,11 +278,15 @@
     const presenceEl = document.getElementById("presence");
     const resultsWrap = document.getElementById("results");
     const resultsBody = document.getElementById("resultsBody");
-    const resultsChart = document.getElementById("resultsChart");
+  const resultsChart = document.getElementById("resultsChart");
+  const toggleNamesEl = document.getElementById("toggleNames");
     const params = new URLSearchParams(location.search);
     roomId = (params.get('room') || 'lobby').slice(0,64);
     const pmKey = params.get('key');
     const wantPM = params.get('pm') === '1';
+
+    // Apply translations after elements are defined
+    applyTranslations();
 
     joinBtn.onclick = () => socket.emit("join", { name: nameEl.value, room: roomId, pmKey: wantPM ? pmKey : undefined });
 
@@ -127,14 +299,14 @@
     startBtn.onclick = () => {
       const raw = (durationEl.value || "").trim();
       const secs = Math.max(5, Math.min(3600, parseInt(raw || "60", 10)));
-      socket.emit("start", { duration: secs });
+      socket.emit("start", { duration: secs, showNames: showNames });
     };
     stopBtn.onclick = () => socket.emit("stop");
 
     function updateControls() {
-      startBtn.disabled = running || !isPM;
-      stopBtn.disabled = !running || !isPM;
-      durationEl.disabled = running || !isPM;
+      startBtn.disabled = running || (presenceCount < 1);
+      stopBtn.disabled = !running;
+      durationEl.disabled = running;
     }
 
     function renderOptions() {
@@ -155,16 +327,17 @@
 
     function setTimer(ms) {
       const s = Math.ceil(ms / 1000);
-      timerEl.textContent = running ? `Залишилось: ${s} с` : "Очікування старту…";
+      timerEl.textContent = running ? `${translations[currentLang].timeLeft} ${s} с` : translations[currentLang].waitingStart;
     }
 
-    function renderResults(results) {
+    function renderResults(results, votes) {
+      lastResults = results; lastVotes = votes;
       const total = Object.values(results).reduce((a,b)=>a+b, 0);
       // Textual summary
-      resultsBody.innerHTML = total ? `Усього голосів: <strong>${total}</strong>` : "Немає голосів";
+      resultsBody.innerHTML = total ? `${translations[currentLang].totalVotes} <strong>${total}</strong>` : translations[currentLang].noVotes;
 
-      // Bars chart
-      resultsChart.innerHTML = "";
+  // Bars chart
+  resultsChart.innerHTML = "";
       const order = options && options.length ? options : Object.keys(results);
       const max = Math.max(1, ...order.map(o => results[o] || 0));
       order.forEach(opt => {
@@ -193,9 +366,37 @@
         row.appendChild(track);
         row.appendChild(value);
         resultsChart.appendChild(row);
+
+        // Inline names under bar (only if votes object is not empty)
+        const hasVotes = votes && Object.keys(votes).length > 0;
+        if (hasVotes) {
+          const namesRow = document.createElement('div'); namesRow.className = 'names-inline';
+          if (!showNames) namesRow.style.display = 'none';
+          const left = document.createElement('div');
+          const middle = document.createElement('div');
+          const chips = document.createElement('div'); chips.className = 'chips';
+          const right = document.createElement('div');
+          const names = Object.entries(votes || {}).filter(([n, v]) => v === opt).map(([n]) => n);
+          if (names.length > 0) {
+            names.sort((a,b)=>a.localeCompare(b,'uk')).forEach(n => {
+              const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = n;
+              chips.appendChild(chip);
+            });
+          }
+          middle.appendChild(chips);
+          namesRow.appendChild(left);
+          namesRow.appendChild(middle);
+          namesRow.appendChild(right);
+          resultsChart.appendChild(namesRow);
+        }
       });
 
       resultsWrap.style.display = "block";
+    }    if (toggleNamesEl) {
+      toggleNamesEl.addEventListener('change', () => {
+        showNames = toggleNamesEl.checked;
+        document.querySelectorAll('.names-inline').forEach(el => el.style.display = showNames ? 'grid' : 'none');
+      });
     }
 
     socket.on("init", ({ options: opts, state }) => {
@@ -209,7 +410,7 @@
 
     socket.on("joined", (n) => {
       myName = n;
-      youEl.textContent = `Ви: ${myName}${isPM ? ' (PM)' : ''}`;
+      youEl.textContent = `${translations[currentLang].you} ${myName}${isPM ? ' (PM)' : ''}`;
       joinBtn.disabled = true;
       nameEl.disabled = true;
       renderOptions();
@@ -219,12 +420,14 @@
     socket.on("room", ({ id, isPM: pm }) => {
       roomId = id;
       isPM = !!pm;
-      if (myName) youEl.textContent = `Ви: ${myName}${isPM ? ' (PM)' : ''}`;
+      if (myName) youEl.textContent = `${translations[currentLang].you} ${myName}${isPM ? ' (PM)' : ''}`;
       updateControls();
     });
 
     socket.on("presence", (names) => {
-      presenceEl.textContent = names.length ? `Онлайн: ${names.join(", ")}` : "Нікого немає онлайн";
+      presenceCount = names.length;
+      presenceEl.textContent = names.length ? `${translations[currentLang].online} ${names.join(", ")}` : translations[currentLang].noOne;
+      updateControls();
     });
 
     socket.on("started", ({ endsAt: e }) => {
@@ -236,19 +439,21 @@
 
     socket.on("tick", (ms) => setTimer(ms));
 
-    socket.on("finished", ({ results }) => {
+    socket.on("finished", ({ results, votes }) => {
       running = false; endsAt = null;
       setTimer(0);
       renderOptions();
-      renderResults(results);
+      renderResults(results, votes);
       updateControls();
     });
 
     socket.on("update", ({ votes }) => {
       // Легкий live-індикатор кількості голосів (без розкриття імен)
+      lastVotes = votes; // Save for language switching
       const c = Object.keys(votes).length;
-      liveEl.textContent = running ? `Віддано голосів: ${c}` : "";
+      liveEl.textContent = running ? `${translations[currentLang].votesGiven} ${c}` : "";
     });
   </script>
+  </div>
 </body>
 </html>
