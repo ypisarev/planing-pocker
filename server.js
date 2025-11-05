@@ -11,7 +11,15 @@ const io = new Server(server, { cors: { origin: "*" } });
 
 app.use(express.static(path.join(__dirname, "public")));
 
-const OPTIONS = ["1h", "2h", "3h", "4h", "1d", "2d", "3d"];
+// Routes for clean URLs (without .html)
+const pages = ['index', 'pm', 'pm-control', 'participant', '404'];
+pages.forEach(page => {
+  app.get(`/${page === 'index' ? '' : page}`, (req, res) => {
+    res.sendFile(path.join(__dirname, "public", `${page}.html`));
+  });
+});
+
+const OPTIONS = ["1h", "2h", "3h", "4h", "1d", "1.5d", "2d", "3d", "4d"];
 
 // Rooms state: roomId -> roomState
 const rooms = new Map();
@@ -164,8 +172,8 @@ app.post("/api/create-room", (req, res) => {
   const proto = (req.headers["x-forwarded-proto"] || req.protocol || "http").split(",")[0];
   const host = req.headers.host;
   const base = `${proto}://${host}`;
-  const participantUrl = `${base}/participant.html?room=${id}`;
-  const pmUrl = `${base}/pm-control.html?room=${id}&pm=1&key=${room.pmKey}`;
+  const participantUrl = `${base}/participant?room=${id}`;
+  const pmUrl = `${base}/pm-control?room=${id}&pm=1&key=${room.pmKey}`;
   res.json({ roomId: id, participantUrl, pmUrl });
 });
 
