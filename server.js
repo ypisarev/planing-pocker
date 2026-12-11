@@ -4,6 +4,7 @@ const http = require("http");
 const { Server } = require("socket.io");
 const path = require("path");
 const crypto = require("crypto");
+const Estimates = require("./public/estimates");
 
 const app = express();
 const server = http.createServer(app);
@@ -19,8 +20,6 @@ pages.forEach(page => {
   });
 });
 
-const OPTIONS = ["1h", "2h", "3h", "4h", "1d", "1.5d", "2d", "3d", "4d"];
-
 // Rooms state: roomId -> roomState
 const rooms = new Map();
 
@@ -28,6 +27,7 @@ function getRoom(roomId = "lobby") {
   if (!rooms.has(roomId)) {
     rooms.set(roomId, {
       id: roomId,
+      options: [...Estimates.defaults],
       isRunning: false,
       endsAt: null,
       votes: {},            // name -> option
@@ -42,7 +42,7 @@ function getRoom(roomId = "lobby") {
 }
 
 function tally(room) {
-  const counts = Object.fromEntries(OPTIONS.map(o => [o, 0]));
+  const counts = Object.fromEntries(room.options.map(o => [o, 0]));
   for (const opt of Object.values(room.votes)) {
     if (counts[opt] !== undefined) counts[opt]++;
   }
@@ -53,6 +53,7 @@ io.on("connection", (socket) => {
   let joinedRoomId = null;
 
   socket.on("join", (payload) => {
+    if (joinedRoomId) return;
     // Support legacy string payload
     let name, roomId = "lobby", pmKey;
     if (typeof payload === "string") {
@@ -85,13 +86,26 @@ io.on("connection", (socket) => {
 
     // Send init state for this room
     socket.emit("init", {
-      options: OPTIONS,
+      options: room.options,
       state: {
         isRunning: room.isRunning,
         endsAt: room.endsAt,
         votes: room.votes
       }
     });
+  });
+
+  socket.on("setOptions", (options, reply) => {
+    if (typeof reply !== "function") return;
+    const room = rooms.get(joinedRoomId);
+    if (!room || room.pmSocketId !== socket.id) return reply("forbidden");
+    if (room.isRunning) return reply("running");
+    const error = Estimates.validate(options);
+    if (error) return reply(error);
+    room.options = options;
+    room.votes = {};
+    io.to(room.id).emit("optionsChanged", options);
+    reply(null);
   });
 
   socket.on("start", (payload) => {
@@ -146,7 +160,7 @@ io.on("connection", (socket) => {
     const roomId = joinedRoomId || "lobby";
     const room = getRoom(roomId);
     const name = room.users[socket.id];
-    if (!room.isRunning || !name || !OPTIONS.includes(opt)) return;
+    if (!room.isRunning || !name || !room.options.includes(opt)) return;
     room.votes[name] = opt; // можна змінювати вибір до завершення таймера
     io.to(roomId).emit("update", { votes: room.votes });
   });
@@ -164,9 +178,13 @@ io.on("connection", (socket) => {
 });
 
 // Create room and provide invite links
-app.post("/api/create-room", (req, res) => {
+app.post("/api/create-room", express.json({ limit: "8kb" }), (req, res) => {
+  const options = req.body?.options === undefined ? Estimates.defaults : req.body.options;
+  const error = Estimates.validate(options);
+  if (error) return res.status(400).json({ error });
   const id = crypto.randomBytes(6).toString("hex");
   const room = getRoom(id);
+  room.options = [...options];
   // Regenerate pmKey for this new room
   room.pmKey = crypto.randomBytes(16).toString("hex");
   const proto = (req.headers["x-forwarded-proto"] || req.protocol || "http").split(",")[0];

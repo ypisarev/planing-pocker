@@ -77,6 +77,7 @@
       border-color: #1e5eff; 
     }
   </style>
+  <link rel="stylesheet" href="/estimate-editor.css">
 </head>
 <body>
   <div class="lang-selector">
@@ -88,7 +89,10 @@
   <div class="container">
   <h1 data-i18n="title">Створити кімнату</h1>
   <div class="card">
-    <button id="create" data-i18n="createBtn">Створити</button>
+    <div id="editor"></div>
+    <div class="estimate-actions">
+      <button id="create" data-i18n="createBtn">Створити</button>
+    </div>
   </div>
   <div class="card" id="links" style="display:none;">
     <div>Room ID: <code id="rid"></code></div>
@@ -101,6 +105,8 @@
       <button class="copy-btn" onclick="copyToClipboard('pmurl', this)"><span data-i18n="copyBtn">📋 Копіювати</span></button>
     </div>
   </div>
+  <script src="/estimates.js"></script>
+  <script src="/estimate-editor.js"></script>
   <script>
     const translations = {
       uk: {
@@ -124,12 +130,14 @@
     };
 
     let currentLang = localStorage.getItem('lang') || 'uk';
+    const editor = createEstimateEditor(document.getElementById('editor'), currentLang);
     document.getElementById('langSelect').value = currentLang;
     applyTranslations();
 
     function switchLanguage() {
       currentLang = document.getElementById('langSelect').value;
       localStorage.setItem('lang', currentLang);
+      editor.translate(currentLang);
       applyTranslations();
     }
 
@@ -146,13 +154,28 @@
       });
     }
 
-    document.getElementById('create').onclick = async () => {
-      const res = await fetch('/api/create-room', { method: 'POST' });
-      const data = await res.json();
-      document.getElementById('rid').textContent = data.roomId;
-      const p = document.getElementById('purl'); p.href = data.participantUrl;
-      const pm = document.getElementById('pmurl'); pm.href = data.pmUrl;
-      document.getElementById('links').style.display = 'block';
+    const createBtn = document.getElementById('create');
+    createBtn.onclick = async () => {
+      const options = editor.read();
+      if (!options) return;
+      createBtn.disabled = true;
+      try {
+        const res = await fetch('/api/create-room', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ options })
+        });
+        const data = await res.json();
+        if (!res.ok) return editor.showError(data.error || 'failed');
+        document.getElementById('rid').textContent = data.roomId;
+        document.getElementById('purl').href = data.participantUrl;
+        document.getElementById('pmurl').href = data.pmUrl;
+        document.getElementById('links').style.display = 'block';
+      } catch {
+        editor.showError('failed');
+      } finally {
+        createBtn.disabled = false;
+      }
     };
 
     async function copyToClipboard(linkId, btn) {

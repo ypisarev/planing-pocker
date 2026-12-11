@@ -1,0 +1,57 @@
+.estimate-heading, .estimate-list, .estimate-add, .estimate-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.estimate-heading { justify-content: space-between; }
+.estimate-list { margin: 14px 0 10px; gap: 8px; }
+.estimate-item {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: 9px;
+  border: 1px solid #dbe4f6;
+  background: #f4f7ff;
+  color: #14377a;
+  cursor: grab;
+  user-select: none;
+}
+.estimate-item.drop-target { outline: 2px solid #1e5eff; }
+.estimate-item span {
+  padding: 0 3px 0 9px;
+  min-width: 2em;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.estimate-item button {
+  background: transparent;
+  padding: 0;
+  width: 28px;
+  height: 36px;
+  flex-shrink: 0;
+  font-size: 18px;
+  color: #67748d;
+}
+.estimate-item .remove:hover { color: #b91c1c; background: #fee2e2; box-shadow: none; }
+.estimate-hint, .estimate-error { font-size: 13px; color: #53627a; }
+.estimate-error:not(:empty) { color: #b91c1c; margin-top: 8px; }
+.estimate-add, .estimate-actions { margin-top: 14px; }
+.estimate-add input { min-width: 0; flex: 1; max-width: 300px; }
+.estimate-actions { padding-top: 12px; border-top: 1px solid #e5e7eb; }
+.sort-estimates, .estimate-secondary, .estimate-add button {
+  color: #164fdc;
+  background: #edf3ff;
+  font-weight: 600;
+}
+.sort-estimates:hover, .estimate-secondary:hover, .estimate-add button:hover {
+  background: #dce8ff;
+  box-shadow: none;
+}
+@media (max-width: 600px) {
+  .container { min-width: 0; padding: 70px 12px 20px; }
+  .estimate-item button { width: 30px; height: 40px; }
+  .estimate-add input { font-size: 16px; }
+}
