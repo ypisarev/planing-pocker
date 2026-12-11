@@ -47,7 +47,7 @@
 
     .bars { display:flex; flex-direction:column; gap:10px; margin-top:10px; }
     .bar { display:grid; grid-template-columns: 64px 1fr 72px; align-items:center; gap:10px; }
-    .bar .label { font-weight: 600; color: var(--text); }
+    .bar .label { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
     .bar .track { background: #eef2ff; border:1px solid var(--border); border-radius:10px; height:16px; overflow:hidden; }
     .bar .fill { background: linear-gradient(90deg, var(--primary), var(--accent)); height:100%; border-radius:10px; width:0; transition: width .2s ease; }
     .bar .value { text-align:right; color:var(--muted); font-size:13px; }
@@ -101,6 +101,7 @@
     let running = false;
     let endsAt = null;
     let options = [];
+    let resultOptions = [];
     let myVote = null;
     let lastResults = null;
     let lastVotes = null;
@@ -119,7 +120,16 @@
     const params = new URLSearchParams(location.search);
     let roomId = (params.get('room') || 'lobby').slice(0,64);
 
-    joinBtn.onclick = () => socket.emit('join', { name: nameEl.value, room: roomId });
+    function join() {
+      socket.emit('join', { name: myName || nameEl.value, room: roomId });
+    }
+    joinBtn.onclick = join;
+    socket.on('connect', () => { if (myName) join(); });
+    socket.on('optionsChanged', next => {
+      options = next;
+      myVote = null;
+      renderOptions();
+    });
 
     function renderOptions() {
       optionsEl.innerHTML = '';
@@ -148,7 +158,7 @@
       const total = Object.values(results).reduce((a,b)=>a+b, 0);
       resultsBody.innerHTML = total ? `${translations[currentLang].totalVotes} <strong>${total}</strong>` : translations[currentLang].noVotes;
   resultsChart.innerHTML = '';
-      const order = options && options.length ? options : Object.keys(results);
+      const order = resultOptions;
       const max = Math.max(1, ...order.map(o => results[o] || 0));
       order.forEach(opt => {
         const count = results[opt] || 0;
@@ -207,6 +217,8 @@
 
     socket.on('started', ({ endsAt: e }) => {
       running = true; endsAt = e; myVote = null;
+      lastResults = lastVotes = null;
+      liveEl.textContent = '';
       resultsWrap.style.display = 'none';
       renderOptions();
     });
@@ -215,6 +227,8 @@
 
     socket.on('finished', ({ results, votes }) => {
       running = false; endsAt = null;
+      resultOptions = options;
+      liveEl.textContent = '';
       setTimer(0);
       renderOptions();
       renderResults(results, votes);

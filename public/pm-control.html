@@ -57,7 +57,7 @@
 
     .bars { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
     .bar { display: grid; grid-template-columns: 64px 1fr 72px; align-items: center; gap: 10px; }
-    .bar .label { font-weight: 600; color: var(--text); }
+    .bar .label { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
     .bar .track { background: #eef2ff; border: 1px solid var(--border); border-radius: 10px; height: 16px; position: relative; overflow: hidden; }
     .bar .fill { background: linear-gradient(90deg, var(--primary), var(--accent)); height: 100%; border-radius: 10px; width: 0; transition: width .2s ease; }
     .bar .value { text-align: right; color: var(--muted); font-size: 13px; }
@@ -100,6 +100,7 @@
       border-color: var(--primary); 
     }
   </style>
+  <link rel="stylesheet" href="/estimate-editor.css">
 </head>
 <body>
   <div class="lang-selector">
@@ -141,6 +142,14 @@
     <div id="timer" data-i18n="waitingStart">Очікування старту…</div>
 
     <div id="options" class="row"></div>
+    <button id="editOptions" class="estimate-secondary" style="margin-top:12px" hidden data-i18n="editOptions"></button>
+    <div id="editPanel" hidden>
+      <div id="editor"></div>
+      <div class="estimate-actions">
+        <button id="saveOptions" data-i18n="saveOptions"></button>
+        <button id="cancelOptions" class="estimate-secondary" data-i18n="cancelOptions"></button>
+      </div>
+    </div>
     <div id="live" style="margin-top:8px; font-size:14px; color:#555;"></div>
   </div>
 
@@ -151,6 +160,8 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/estimates.js"></script>
+  <script src="/estimate-editor.js"></script>
   <script>
     const translations = {
       uk: {
@@ -159,6 +170,9 @@
         joinBtn: 'Увійти',
         showNames: 'Показати імена',
         votingTime: 'Час на голосування',
+        editOptions: 'Змінити оцінки',
+        saveOptions: 'Зберегти оцінки',
+        cancelOptions: 'Скасувати',
         durationTitle: 'Тривалість у секундах',
         startBtn: 'Старт',
         stopBtn: 'Стоп',
@@ -178,6 +192,9 @@
         joinBtn: 'Join',
         showNames: 'Show names',
         votingTime: 'Voting time',
+        editOptions: 'Edit estimates',
+        saveOptions: 'Save estimates',
+        cancelOptions: 'Cancel',
         durationTitle: 'Duration in seconds',
         startBtn: 'Start',
         stopBtn: 'Stop',
@@ -199,6 +216,7 @@
     function switchLanguage(lang) {
       currentLang = lang;
       localStorage.setItem('lang', currentLang);
+      editor.translate(lang);
       applyTranslations();
       // Update dynamic content after language change
       if (timerEl) {
@@ -258,6 +276,7 @@
     let running = false;
     let endsAt = null;
     let options = [];
+    let resultOptions = [];
     let myVote = null;
   let isPM = false;
     let roomId = null;
@@ -288,7 +307,48 @@
     // Apply translations after elements are defined
     applyTranslations();
 
-    joinBtn.onclick = () => socket.emit("join", { name: nameEl.value, room: roomId, pmKey: wantPM ? pmKey : undefined });
+    const editBtn = document.getElementById("editOptions");
+    const editPanel = document.getElementById("editPanel");
+    const saveBtn = document.getElementById("saveOptions");
+    const cancelBtn = document.getElementById("cancelOptions");
+    const editor = createEstimateEditor(document.getElementById("editor"), currentLang);
+
+    function join() {
+      socket.emit("join", { name: myName || nameEl.value, room: roomId, pmKey: wantPM ? pmKey : undefined });
+    }
+    joinBtn.onclick = join;
+    socket.on("connect", () => { if (myName) join(); });
+    socket.on("disconnect", () => {
+      isPM = false;
+      presenceCount = 0;
+      updateControls();
+    });
+
+    editBtn.onclick = () => {
+      editor.reset(options);
+      editPanel.hidden = false;
+      updateControls();
+    };
+    cancelBtn.onclick = () => {
+      editPanel.hidden = true;
+      updateControls();
+    };
+    saveBtn.onclick = () => {
+      const next = editor.read();
+      if (!next) return;
+      editPanel.inert = true;
+      socket.timeout(5000).emit("setOptions", next, (timeout, error) => {
+        editPanel.inert = false;
+        if (timeout || error) editor.showError(error || "failed");
+      });
+    };
+    socket.on("optionsChanged", next => {
+      options = next;
+      myVote = null;
+      editPanel.hidden = true;
+      renderOptions();
+      updateControls();
+    });
 
     // only digits allowed
     durationEl.addEventListener("input", () => {
@@ -304,7 +364,10 @@
     stopBtn.onclick = () => socket.emit("stop");
 
     function updateControls() {
-      startBtn.disabled = running || (presenceCount < 1);
+      if (running || !isPM) editPanel.hidden = true;
+      editBtn.hidden = running || !isPM || !editPanel.hidden;
+      optionsEl.style.display = editPanel.hidden ? "flex" : "none";
+      startBtn.disabled = running || !editPanel.hidden || (presenceCount < 1);
       stopBtn.disabled = !running;
       durationEl.disabled = running;
     }
@@ -338,7 +401,7 @@
 
   // Bars chart
   resultsChart.innerHTML = "";
-      const order = options && options.length ? options : Object.keys(results);
+      const order = resultOptions;
       const max = Math.max(1, ...order.map(o => results[o] || 0));
       order.forEach(opt => {
         const count = results[opt] || 0;
@@ -432,6 +495,8 @@
 
     socket.on("started", ({ endsAt: e }) => {
       running = true; endsAt = e; myVote = null;
+      lastResults = lastVotes = null;
+      liveEl.textContent = "";
       resultsWrap.style.display = "none";
       renderOptions();
       updateControls();
@@ -441,6 +506,8 @@
 
     socket.on("finished", ({ results, votes }) => {
       running = false; endsAt = null;
+      resultOptions = options;
+      liveEl.textContent = "";
       setTimer(0);
       renderOptions();
       renderResults(results, votes);
@@ -453,6 +520,7 @@
       const c = Object.keys(votes).length;
       liveEl.textContent = running ? `${translations[currentLang].votesGiven} ${c}` : "";
     });
+    updateControls();
   </script>
   </div>
 </body>
